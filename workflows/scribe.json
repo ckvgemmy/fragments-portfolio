@@ -1,0 +1,214 @@
+{
+  "name": "Scribe — Fragment Capture",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scribe",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -896,
+        352
+      ],
+      "id": "0703cd00-1777-4d00-86e1-2259b748311a",
+      "name": "Custom GPT"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ec6211f2-7984-43d8-8979-44bb64a719fb",
+              "name": "message",
+              "value": "={{$json.body.message}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -624,
+        352
+      ],
+      "id": "7f5b82cb-a049-45cf-9e41-f446f1860f58",
+      "name": "Get Message"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "YOUR_GOOGLE_DOC_ID",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{$json.text}}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        240,
+        144
+      ],
+      "id": "4835b332-c905-4d73-82bd-a14acaa04539",
+      "name": "Update a document"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={\n  \"status\": \"ok\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        464,
+        144
+      ],
+      "id": "c399a0a7-5b92-457b-a2a5-a588861550fc",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $json.message || \"\";\n\nconst allowedTags = [\n  \"today\",\n  \"memory\",\n  \"observation\",\n  \"realisation\",\n  \"thankful\",\n  \"prayer request\",\n  \"prayer response\",\n  \"learning\",\n  \"devotion\",\n  \"idea\"\n];\n\nconst rawMessage = message.trim();\nconst lowerMessage = rawMessage.toLowerCase();\n\nlet tag = \"today\";\nlet cleanedMessage = rawMessage;\n\n// Match longest tags first, so \"prayer request\" wins before \"prayer\"\nconst sortedTags = [...allowedTags].sort((a, b) => b.length - a.length);\n\nfor (const possibleTag of sortedTags) {\n  const escapedTag = possibleTag.replace(/[.*+?^${}()|[\\]\\\\]/g, \"\\\\$&\");\n\n  const regex = new RegExp(\n    `^${escapedTag}(?=[\\\\s,.:;!?-]|$)[\\\\s,.:;!?-]*`,\n    \"i\"\n  );\n\n  if (regex.test(rawMessage)) {\n    tag = possibleTag;\n    cleanedMessage = rawMessage.replace(regex, \"\").trim();\n    break;\n  }\n}\n\n// GMT+8\nconst now = new Date();\nconst gmt8 = new Date(now.getTime() + 8 * 60 * 60 * 1000);\n\nconst isoDate = gmt8.toISOString().slice(0, 10);\n\nconst humanTime = gmt8.toLocaleString(\"en-GB\", {\n  day: \"2-digit\",\n  month: \"short\",\n  year: \"numeric\",\n  hour: \"2-digit\",\n  minute: \"2-digit\",\n  hour12: true,\n}).toLowerCase();\n\nconst line = `${isoDate} [${humanTime}] [${tag}] ${cleanedMessage}`;\n\nreturn [\n  {\n    json: {\n      text: line + \"\\n\",\n      tag,\n      message: cleanedMessage,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        144
+      ],
+      "id": "aedcb525-3bf2-43c8-a205-42d54b0ffb76",
+      "name": "Format Message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b922615e-fbb9-46ac-af59-48cf7124b6f6",
+              "leftValue": "={{ ($json.message ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -416,
+        352
+      ],
+      "id": "0d79f197-06e3-4682-9ba8-c1baa43fc951",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseKey": "={\n  \"success\": false,\n  \"reason\": \"empty_message\"\n}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -208,
+        448
+      ],
+      "id": "40a4c50c-cc21-4c14-8953-0815fb20cc9f",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "connections": {
+    "Custom GPT": {
+      "main": [
+        [
+          {
+            "node": "Get Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Message": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Message": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Format Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  }
+}
